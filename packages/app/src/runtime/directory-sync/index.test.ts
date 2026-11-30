@@ -222,7 +222,6 @@ function createDirectory(
   const client = new FakeDirectoryClient();
   client.supportsWorkspaceLabels = options?.workspaceLabels === true;
   const directory = new DirectorySync(serverId, {
-    onAgentStoppedRunning: () => undefined,
     markAgentLoading: () => undefined,
     markAgentReady: () => undefined,
     markAgentError: () => undefined,
@@ -302,7 +301,6 @@ describe("DirectorySync session readiness", () => {
     const directory = new DirectorySync(
       serverId,
       {
-        onAgentStoppedRunning: () => undefined,
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
@@ -392,7 +390,6 @@ describe("DirectorySync session readiness", () => {
     const directory = new DirectorySync(
       serverId,
       {
-        onAgentStoppedRunning: () => undefined,
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
@@ -448,7 +445,6 @@ describe("DirectorySync session readiness", () => {
     const directory = new DirectorySync(
       serverId,
       {
-        onAgentStoppedRunning: () => undefined,
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
@@ -486,7 +482,6 @@ describe("DirectorySync session readiness", () => {
     const directory = new DirectorySync(
       serverId,
       {
-        onAgentStoppedRunning: () => undefined,
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
@@ -783,7 +778,6 @@ describe("DirectorySync session readiness", () => {
     const directory = new DirectorySync(
       serverId,
       {
-        onAgentStoppedRunning: () => undefined,
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
@@ -865,7 +859,6 @@ describe("DirectorySync session readiness", () => {
     const directory = new DirectorySync(
       serverId,
       {
-        onAgentStoppedRunning: () => undefined,
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
@@ -925,7 +918,6 @@ describe("DirectorySync session readiness", () => {
     const directory = new DirectorySync(
       serverId,
       {
-        onAgentStoppedRunning: () => undefined,
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
@@ -988,7 +980,6 @@ describe("DirectorySync session readiness", () => {
     const directory = new DirectorySync(
       serverId,
       {
-        onAgentStoppedRunning: () => undefined,
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
@@ -1075,7 +1066,6 @@ describe("DirectorySync session readiness", () => {
     const directory = new DirectorySync(
       serverId,
       {
-        onAgentStoppedRunning: () => undefined,
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
@@ -1120,7 +1110,6 @@ describe("DirectorySync session readiness", () => {
     const directory = new DirectorySync(
       serverId,
       {
-        onAgentStoppedRunning: () => undefined,
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
@@ -1172,7 +1161,6 @@ describe("DirectorySync session readiness", () => {
     const directory = new DirectorySync(
       serverId,
       {
-        onAgentStoppedRunning: () => undefined,
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
@@ -1297,7 +1285,6 @@ describe("DirectorySync session readiness", () => {
     const directory = new DirectorySync(
       serverId,
       {
-        onAgentStoppedRunning: () => undefined,
         markAgentLoading: () => undefined,
         markAgentReady: () => undefined,
         markAgentError: () => undefined,
@@ -1681,7 +1668,6 @@ it("fills every cached workspace beneath live updates received during the SQLite
   const directory = new DirectorySync(
     serverId,
     {
-      onAgentStoppedRunning: () => {},
       markAgentLoading: () => {},
       markAgentReady: () => {},
       markAgentError: () => {},
@@ -1827,7 +1813,6 @@ async function createDamagedLegacyProjectDirectory(serverId: string, renameSeq: 
   const directory = new DirectorySync(
     serverId,
     {
-      onAgentStoppedRunning: () => {},
       markAgentLoading: () => {},
       markAgentReady: () => {},
       markAgentError: () => {},
@@ -2115,7 +2100,6 @@ it.each(["before", "during", "before-metadata", "damaged"] as const)(
     };
     client.projectResult = projectResult;
     const callbacks = {
-      onAgentStoppedRunning: () => {},
       markAgentLoading: () => {},
       markAgentReady: () => {},
       markAgentError: () => {},
@@ -2226,7 +2210,6 @@ it("batches a burst of 200 workspace_update frames into one mergeWorkspaces comm
   const directory = new DirectorySync(
     serverId,
     {
-      onAgentStoppedRunning: () => {},
       markAgentLoading: () => {},
       markAgentReady: () => {},
       markAgentError: () => {},
@@ -2318,7 +2301,6 @@ it("coalesces duplicate upserts and removals within a single workspace_update ba
   const directory = new DirectorySync(
     serverId,
     {
-      onAgentStoppedRunning: () => {},
       markAgentLoading: () => {},
       markAgentReady: () => {},
       markAgentError: () => {},
