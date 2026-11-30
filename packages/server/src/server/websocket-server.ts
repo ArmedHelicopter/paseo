@@ -8,7 +8,7 @@ import {
   createJsonAgentMessageQueueStore,
   type AgentMessageDelivery,
 } from "./agent/agent-messages/index.js";
-import { createAgentQueueSource, type AgentQueueSource } from "./session/agent-queue-source.js";
+import { createAgentQueueBackend, type AgentQueueBackend } from "./session/agent-queue-source.js";
 import {
   sendPreparedPromptToAgent,
   waitForAgentRunStartWithTimeout,
@@ -624,7 +624,8 @@ export class VoiceAssistantWebSocketServer {
   private readonly agentStorage: AgentStorage;
   private readonly messageReceipts: MessageReceipts;
   readonly agentMessages: AgentMessageDelivery;
-  private readonly agentQueueSource: AgentQueueSource;
+  /** Synced agent queues. Callers evict an agent's partition when it is archived or deleted. */
+  readonly agentQueue: AgentQueueBackend;
   private readonly creationService: CreationService;
   private readonly projectRegistry: ProjectRegistry;
   private readonly workspaceRegistry: WorkspaceRegistry;
@@ -877,10 +878,8 @@ export class VoiceAssistantWebSocketServer {
           "Agent message delivery failed",
         ),
     });
-    this.agentQueueSource = createAgentQueueSource({
+    this.agentQueue = createAgentQueueBackend({
       agentMessages: this.agentMessages,
-      agentManager,
-      agentStorage,
       onError: (err, { agentId }) =>
         this.logger.error({ err, agentId }, "Failed to emit agent queue update"),
     });
@@ -1310,7 +1309,7 @@ export class VoiceAssistantWebSocketServer {
   public async close(): Promise<void> {
     this.prepareForShutdown();
     this.networkTunnel.close();
-    this.agentQueueSource.close();
+    this.agentQueue.close();
     await this.agentMessages.close();
     await this.connectedHosts.close();
     this.unsubscribeSpeechReadiness?.();
@@ -1841,7 +1840,7 @@ export class VoiceAssistantWebSocketServer {
       agentStorage: this.agentStorage,
       messageReceipts: this.messageReceipts,
       agentMessages: this.agentMessages,
-      agentQueueSource: this.agentQueueSource,
+      agentQueue: this.agentQueue,
       creationService: this.creationService,
       projectRegistry: this.projectRegistry,
       workspaceRegistry: this.workspaceRegistry,

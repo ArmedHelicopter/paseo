@@ -38,11 +38,11 @@ import equal from "fast-deep-equal";
 import { WorkspaceSetupObservation } from "./workspace-setup-observation.js";
 import { SessionDelivery, type OwnedSubscription } from "./session/owned-subscriptions/index.js";
 import {
-  createAgentQueueSource,
+  createAgentQueueBackend,
   toQueuedAgentMessagePayload,
-  type AgentQueueSource,
+  type AgentQueueBackend,
 } from "./session/agent-queue-source.js";
-import { handleSyncedResourceListRequest } from "./session/synced-resource/index.js";
+import { handleSyncRequest } from "./sync/index.js";
 import { legacyWireEpoch, readLegacyWireCursor } from "./session/legacy-rewind-epoch/index.js";
 import { v4 as uuidv4 } from "uuid";
 import { lstat, mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
@@ -51,7 +51,7 @@ import { homedir } from "node:os";
 import { CLIENT_CAPS, type ClientCapability } from "@getpaseo/protocol/client-capabilities";
 import { formatPluginSourceReference } from "@getpaseo/protocol/plugin-source-reference";
 import {
-  AgentQueueResource,
+  AgentQueueCollection,
   serializeAgentStreamEvent,
   type AgentSnapshotPayload,
   type AgentAttachment,
@@ -565,7 +565,7 @@ export interface SessionOptions {
   agentStorage: AgentStorage;
   messageReceipts: Pick<MessageReceipts, "send" | "accept">;
   agentMessages: AgentMessageDelivery;
-  agentQueueSource?: AgentQueueSource;
+  agentQueue?: AgentQueueBackend;
   creationService: Pick<CreationService, "create" | "subscribe">;
   projectRegistry: ProjectRegistry;
   workspaceRegistry: WorkspaceRegistry;
@@ -980,8 +980,8 @@ export class Session {
   private readonly workspaceScripts: WorkspaceScriptsService;
   private readonly messageReceipts: Pick<MessageReceipts, "send" | "accept">;
   private readonly agentMessages: AgentMessageDelivery;
-  private readonly agentQueueSource: AgentQueueSource;
-  private readonly ownsAgentQueueSource: boolean;
+  private readonly agentQueue: AgentQueueBackend;
+  private readonly ownsAgentQueue: boolean;
   private readonly createAgentLifecycleDispatch: CreateAgentLifecycleDispatch;
   private readonly creationService: Pick<CreationService, "create" | "subscribe">;
 
@@ -1073,8 +1073,8 @@ export class Session {
     this.paseoHome = paseoHome;
     this.messageReceipts = options.messageReceipts;
     this.agentMessages = options.agentMessages;
-    this.ownsAgentQueueSource = !options.agentQueueSource;
-    this.agentQueueSource = this.resolveAgentQueueSource(options);
+    this.ownsAgentQueue = !options.agentQueue;
+    this.agentQueue = this.resolveAgentQueue(options);
     this.creationService = options.creationService;
     this.projectIcons = new ProjectIconReader(paseoHome);
     this.worktreesRoot = worktreesRoot;
@@ -3412,8 +3412,8 @@ export class Session {
         return this.handleAgentBackgroundWorkListRequest(msg);
       case "agent.background_work.stop.request":
         return this.handleAgentBackgroundWorkStopRequest(msg);
-      case "agent.queue.list.request":
-        return this.handleAgentQueueListRequest(msg, source);
+      case "agent.queue.sync.request":
+        return this.handleAgentQueueSyncRequest(msg, source);
       case "agent.queue.withdraw.request":
         return this.handleAgentQueueWithdrawRequest(msg);
       case "agent.queue.promote.request":
@@ -9468,24 +9468,22 @@ export class Session {
     }
   }
 
-  private resolveAgentQueueSource(options: SessionOptions): AgentQueueSource {
-    if (options.agentQueueSource) return options.agentQueueSource;
-    return createAgentQueueSource({
+  private resolveAgentQueue(options: SessionOptions): AgentQueueBackend {
+    if (options.agentQueue) return options.agentQueue;
+    return createAgentQueueBackend({
       agentMessages: this.agentMessages,
-      agentManager: this.agentManager,
-      agentStorage: this.agentStorage,
       onError: (error, { agentId }) =>
         this.sessionLogger.error({ err: error, agentId }, "Failed to emit agent queue update"),
     });
   }
 
-  private handleAgentQueueListRequest(
-    msg: Extract<SessionInboundMessage, { type: "agent.queue.list.request" }>,
+  private handleAgentQueueSyncRequest(
+    msg: Extract<SessionInboundMessage, { type: "agent.queue.sync.request" }>,
     source?: object,
   ): Promise<void> {
-    return handleSyncedResourceListRequest({
-      resource: AgentQueueResource,
-      source: this.agentQueueSource,
+    return handleSyncRequest({
+      resource: AgentQueueCollection,
+      backend: this.agentQueue,
       delivery: this.delivery,
       emitForSource: (message, target) => this.emitForSource(message, target),
       request: msg,
@@ -10490,8 +10488,8 @@ export class Session {
       this.unsubscribeAgentEvents();
       this.unsubscribeAgentEvents = null;
     }
-    if (this.ownsAgentQueueSource) {
-      this.agentQueueSource.close();
+    if (this.ownsAgentQueue) {
+      this.agentQueue.close();
     }
     this.unsubscribeProjectMutations?.();
     this.unsubscribeProjectMutations = null;
