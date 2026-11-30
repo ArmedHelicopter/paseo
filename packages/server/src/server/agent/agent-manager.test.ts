@@ -39,7 +39,10 @@ import { buildStoredAgentPayload, toAgentPayload } from "./agent-projections.js"
 import type { ProviderOptions } from "@getpaseo/protocol/agent-types";
 import { projectTimelineRows } from "./timeline-projection.js";
 import { getOpenAgentTabLabel, PARENT_AGENT_ID_LABEL } from "@getpaseo/protocol/agent-labels";
-import { createAgentMessageDelivery } from "./agent-messages/index.js";
+import {
+  createAgentMessageDelivery,
+  createMemoryAgentMessageQueueStore,
+} from "./agent-messages/index.js";
 import { AgentTurnBusyError, sendPreparedPromptToAgent, startAgentRun } from "./agent-prompt.js";
 import { StaleProviderSessionError } from "./stale-provider-session-error.js";
 import { ensureAgentLoaded, ensureUnarchivedAgentLoaded } from "./agent-loading.js";
@@ -17001,6 +17004,7 @@ test.each([
     });
     let tick = () => {};
     const delivery = createAgentMessageDelivery({
+      store: createMemoryAgentMessageQueueStore(),
       isRunning: (id) => manager.hasInFlightRun(id),
       subscribe: (notify) =>
         manager.subscribe(
@@ -17036,9 +17040,9 @@ test.each([
     try {
       await startAgentRun(manager, agent.id, "original", logger);
       await manager.waitForAgentRunStart(agent.id);
-      const receipt = delivery.enqueue({
+      const receipt = await delivery.enqueue({
         recipientId: agent.id,
-        prompt: "queued",
+        text: "queued",
         source: { kind: "agent-message", agentId: "child" },
       });
       tick();
@@ -17081,6 +17085,7 @@ test.each(["turn_completed", "turn_failed", "turn_canceled"] as const)(
     let tick = () => {};
     const settledStates: boolean[] = [];
     const delivery = createAgentMessageDelivery({
+      store: createMemoryAgentMessageQueueStore(),
       isRunning: (id) => manager.hasInFlightRun(id),
       subscribe: (notify) =>
         manager.subscribe(
@@ -17109,9 +17114,9 @@ test.each(["turn_completed", "turn_failed", "turn_canceled"] as const)(
     try {
       session.pushEvent({ type: "turn_started", provider: "codex", turnId: "autonomous" });
       await vi.waitFor(() => expect(manager.hasInFlightRun(agent.id)).toBe(true));
-      delivery.enqueue({
+      await delivery.enqueue({
         recipientId: agent.id,
-        prompt: "queued report",
+        text: "queued report",
         source: { kind: "agent-message", agentId: "child" },
       });
       tick();
