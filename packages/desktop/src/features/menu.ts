@@ -1,5 +1,6 @@
 import { app, Menu, BrowserWindow, ipcMain } from "electron";
 import { getActivePaseoBrowserWebContentsForHostWindow } from "./browser-webviews/index.js";
+import { minimizeDesktopWindow } from "../window/tray-manager.js";
 
 interface ShowContextMenuInput {
   kind?: "terminal";
@@ -8,6 +9,7 @@ interface ShowContextMenuInput {
 
 interface ApplicationMenuOptions {
   onNewWindow: () => void;
+  onQuit: () => void;
 }
 
 function withBrowserWindow(
@@ -100,6 +102,16 @@ function buildApplicationMenuTemplate(
             options.onNewWindow();
           },
         },
+        ...(isMac
+          ? []
+          : [
+              { type: "separator" as const },
+              {
+                label: "Quit Paseo",
+                accelerator: "CmdOrCtrl+Q",
+                click: () => options.onQuit(),
+              },
+            ]),
       ],
     },
     {
@@ -171,7 +183,14 @@ function buildApplicationMenuTemplate(
     {
       label: "Window",
       submenu: [
-        { role: "minimize" },
+        ...(isMac
+          ? [{ role: "minimize" as const }]
+          : [
+              {
+                label: "Minimize",
+                click: withBrowserWindow(minimizeDesktopWindow),
+              },
+            ]),
         { role: "zoom" },
         ...(isMac
           ? [{ type: "separator" as const }, { role: "front" as const }]

@@ -1607,6 +1607,12 @@ export const ar: TranslationResources = {
     },
   },
   desktop: {
+    window: {
+      closeToTray: {
+        title: "Close to tray",
+        hint: "Keep Paseo running in the system tray when you close or minimize the window",
+      },
+    },
     windowControls: {
       minimize: "تصغير النافذة",
       maximize: "تكبير النافذة",

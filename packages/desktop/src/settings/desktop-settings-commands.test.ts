@@ -42,6 +42,22 @@ describe("desktop-settings-commands", () => {
     });
   });
 
+  it("notifies the main process after settings patches and migrations", async () => {
+    const store = createStoreMock();
+    const changed: unknown[] = [];
+    const handlers = createDesktopSettingsCommandHandlers({
+      settingsStore: store,
+      onSettingsChanged: (settings) => changed.push(settings),
+    });
+
+    await handlers.patch_desktop_settings({ window: { closeToTray: true } });
+    await handlers.migrate_legacy_desktop_settings({});
+
+    expect(changed).toHaveLength(2);
+    expect(changed[0]).toMatchObject({ releaseChannel: "beta" });
+    expect(changed[1]).toMatchObject({ releaseChannel: "beta" });
+  });
+
   it("accepts legacy renderer settings migration payloads", async () => {
     const store = createStoreMock();
     const handlers = createDesktopSettingsCommandHandlers({ settingsStore: store });

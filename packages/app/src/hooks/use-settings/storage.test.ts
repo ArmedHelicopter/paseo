@@ -682,6 +682,7 @@ describe("loadSettingsFromStorage", () => {
         releaseChannel: "beta",
         updates: { mode: "automatic" },
         notifications: { playSound: true },
+        window: { closeToTray: false },
         daemon: { manageBuiltInDaemon: false, keepRunningAfterQuit: true },
       },
     });

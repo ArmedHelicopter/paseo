@@ -12,6 +12,7 @@ import { classifyLink } from "@getpaseo/protocol/link-classification";
 
 import type { WindowState, WindowStateStore } from "../settings/window-state.js";
 import type { DesktopWindowChromeMode } from "./chrome.js";
+import { minimizeDesktopWindow } from "./tray-manager.js";
 
 const WINDOW_STATE_SAVE_DEBOUNCE_MS = 400;
 const MAC_TRAFFIC_LIGHT_POSITION = { x: 16, y: 14 } as const;
@@ -147,7 +148,8 @@ export function applyMacWindowControlsUpdate(input: {
 
 export function registerWindowManager(input: { mode: DesktopWindowChromeMode }): void {
   ipcMain.handle("paseo:window:minimize", (event) => {
-    BrowserWindow.fromWebContents(event.sender)?.minimize();
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) minimizeDesktopWindow(win);
   });
 
   ipcMain.handle("paseo:window:close", (event) => {

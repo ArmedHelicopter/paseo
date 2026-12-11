@@ -30,12 +30,35 @@ export interface DesktopWindowOwner<TNavigationTarget> {
     pendingProjectPath?: string | null;
   }): Promise<void>;
   openAdditional(input?: { pendingProjectPath?: string | null }): Promise<void>;
+  restoreOrCreate(input?: { pendingProjectPath?: string | null }): Promise<void>;
   openOrFocusNavigation(
     target: TNavigationTarget,
     options?: { preferredWindow?: OwnedDesktopWindow<TNavigationTarget> | null },
   ): Promise<void>;
   restoreWhenActivated(): Promise<void>;
   takePendingProject(webContentsId: number): string | null;
+}
+
+export function selectWindowForSecondInstance<
+  T extends { isDestroyed(): boolean; isVisible(): boolean },
+>(windows: T[]): T | null {
+  return (
+    windows.find((window) => !window.isDestroyed() && window.isVisible()) ??
+    windows.find((window) => !window.isDestroyed()) ??
+    null
+  );
+}
+
+export function shouldRestoreSecondInstanceWindow({
+  pendingProjectPath,
+  closeToTray,
+  hasWindows,
+}: {
+  pendingProjectPath: string | null;
+  closeToTray: boolean;
+  hasWindows: boolean;
+}): boolean {
+  return !pendingProjectPath && closeToTray && hasWindows;
 }
 
 export function createDesktopWindowOwner<TNavigationTarget>(
@@ -70,6 +93,16 @@ export function createDesktopWindowOwner<TNavigationTarget>(
         pendingProjectPath: input.pendingProjectPath ?? null,
         restoreWindowState: false,
       }),
+    restoreOrCreate: async (input = {}) => {
+      const window = selectWindowForSecondInstance(port.windows());
+      if (!window || window.isDestroyed()) {
+        await owner.openAdditional({ pendingProjectPath: input.pendingProjectPath ?? null });
+        return;
+      }
+      if (window.isMinimized()) window.restore();
+      window.show();
+      window.focus();
+    },
     async openOrFocusNavigation(target, options) {
       const preferred = options?.preferredWindow;
       const windows = port.windows();

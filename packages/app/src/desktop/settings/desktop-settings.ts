@@ -21,6 +21,9 @@ export interface DesktopSettings {
   notifications: {
     playSound: boolean;
   };
+  window: {
+    closeToTray: boolean;
+  };
   daemon: {
     manageBuiltInDaemon: boolean;
     keepRunningAfterQuit: boolean;
@@ -31,6 +34,7 @@ export interface DesktopSettingsPatch {
   releaseChannel?: ReleaseChannel;
   updates?: Partial<DesktopSettings["updates"]>;
   notifications?: Partial<DesktopSettings["notifications"]>;
+  window?: Partial<DesktopSettings["window"]>;
   daemon?: Partial<DesktopSettings["daemon"]>;
 }
 
@@ -41,6 +45,9 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   },
   notifications: {
     playSound: true,
+  },
+  window: {
+    closeToTray: false,
   },
   daemon: {
     manageBuiltInDaemon: true,
@@ -170,6 +177,7 @@ function parseDesktopSettings(raw: unknown): DesktopSettings {
   const updates = isRecord(record.updates) ? record.updates : {};
   const notifications = isRecord(record.notifications) ? record.notifications : {};
   const daemon = isRecord(record.daemon) ? record.daemon : {};
+  const window = isRecord(record.window) ? record.window : {};
 
   return {
     releaseChannel: record.releaseChannel === "beta" ? "beta" : "stable",
@@ -181,6 +189,12 @@ function parseDesktopSettings(raw: unknown): DesktopSettings {
         typeof notifications.playSound === "boolean"
           ? notifications.playSound
           : DEFAULT_DESKTOP_SETTINGS.notifications.playSound,
+    },
+    window: {
+      closeToTray:
+        typeof window.closeToTray === "boolean"
+          ? window.closeToTray
+          : DEFAULT_DESKTOP_SETTINGS.window.closeToTray,
     },
     daemon: {
       manageBuiltInDaemon:
@@ -209,6 +223,10 @@ function mergeDesktopSettings(
       ...current.notifications,
       ...updates.notifications,
     },
+    window: {
+      ...current.window,
+      ...updates.window,
+    },
     daemon: {
       ...current.daemon,
       ...updates.daemon,
@@ -221,6 +239,7 @@ function normalizePatch(updates: DesktopSettingsPatch): Record<string, unknown> 
     ...(updates.releaseChannel ? { releaseChannel: updates.releaseChannel } : {}),
     ...(updates.updates ? { updates: updates.updates } : {}),
     ...(updates.notifications ? { notifications: updates.notifications } : {}),
+    ...(updates.window ? { window: updates.window } : {}),
     ...(updates.daemon ? { daemon: updates.daemon } : {}),
   };
 }

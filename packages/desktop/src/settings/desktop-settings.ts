@@ -16,6 +16,9 @@ export interface DesktopSettings {
   notifications: {
     playSound: boolean;
   };
+  window: {
+    closeToTray: boolean;
+  };
   daemon: {
     manageBuiltInDaemon: boolean;
     keepRunningAfterQuit: boolean;
@@ -26,6 +29,7 @@ interface DesktopSettingsPatch {
   releaseChannel?: AppReleaseChannel;
   updates?: Partial<DesktopSettings["updates"]>;
   notifications?: Partial<DesktopSettings["notifications"]>;
+  window?: Partial<DesktopSettings["window"]>;
   daemon?: Partial<DesktopSettings["daemon"]>;
 }
 
@@ -42,6 +46,9 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   },
   notifications: {
     playSound: true,
+  },
+  window: {
+    closeToTray: false,
   },
   daemon: {
     manageBuiltInDaemon: true,
@@ -66,6 +73,12 @@ const NotificationsSchema = z
   })
   .catch(() => ({ ...DEFAULT_DESKTOP_SETTINGS.notifications }));
 
+const WindowSchema = z
+  .looseObject({
+    closeToTray: z.boolean().catch(DEFAULT_DESKTOP_SETTINGS.window.closeToTray),
+  })
+  .catch(() => ({ ...DEFAULT_DESKTOP_SETTINGS.window }));
+
 const DaemonSchema = z
   .looseObject({
     manageBuiltInDaemon: z.boolean().catch(DEFAULT_DESKTOP_SETTINGS.daemon.manageBuiltInDaemon),
@@ -78,6 +91,7 @@ const DesktopSettingsSchema = z
     releaseChannel: ReleaseChannelSchema.catch(DEFAULT_DESKTOP_SETTINGS.releaseChannel),
     updates: UpdatesSchema,
     notifications: NotificationsSchema,
+    window: WindowSchema,
     daemon: DaemonSchema,
   })
   .catch(() => buildDefaultSettings());
@@ -130,6 +144,7 @@ function buildDefaultSettings(): StoredDesktopSettings {
     releaseChannel: DEFAULT_DESKTOP_SETTINGS.releaseChannel,
     updates: { ...DEFAULT_DESKTOP_SETTINGS.updates },
     notifications: { ...DEFAULT_DESKTOP_SETTINGS.notifications },
+    window: { ...DEFAULT_DESKTOP_SETTINGS.window },
     daemon: { ...DEFAULT_DESKTOP_SETTINGS.daemon },
   };
 }
@@ -150,6 +165,7 @@ function toDesktopSettings(stored: StoredDesktopSettings): DesktopSettings {
     releaseChannel: stored.releaseChannel,
     updates: { mode: stored.updates.mode },
     notifications: { playSound: stored.notifications.playSound },
+    window: { closeToTray: stored.window.closeToTray },
     daemon: {
       manageBuiltInDaemon: stored.daemon.manageBuiltInDaemon,
       keepRunningAfterQuit: stored.daemon.keepRunningAfterQuit,
@@ -179,6 +195,13 @@ function coerceDesktopSettingsPatch(input: unknown): DesktopSettingsPatch {
     const playSound = coerceBoolean(input.notifications.playSound);
     if (playSound !== null) {
       patch.notifications = { playSound };
+    }
+  }
+
+  if (isRecord(input.window)) {
+    const closeToTray = coerceBoolean(input.window.closeToTray);
+    if (closeToTray !== null) {
+      patch.window = { closeToTray };
     }
   }
 
@@ -230,6 +253,7 @@ function mergeDesktopSettings(
     releaseChannel: patch.releaseChannel ?? current.releaseChannel,
     updates: { ...current.updates, ...patch.updates },
     notifications: { ...current.notifications, ...patch.notifications },
+    window: { ...current.window, ...patch.window },
     daemon: { ...current.daemon, ...patch.daemon },
   };
 }

@@ -22,6 +22,7 @@ import { useBuiltInDaemonManagement } from "@/desktop/hooks/use-built-in-daemon-
 import { useDaemonStatus } from "@/desktop/hooks/use-daemon-status";
 import { useDesktopSettings, type DesktopSettings } from "@/desktop/settings/desktop-settings";
 import { resolveAppVersion } from "@/utils/app-version";
+import { getIsElectron, getIsElectronMac } from "@/constants/platform";
 import { CODE_SURFACE_DATASET } from "@/styles/code-surface";
 
 type DesktopDaemonSettings = DesktopSettings["daemon"];
@@ -210,6 +211,9 @@ interface DaemonInfoCardProps {
   keepRunningAfterQuit: boolean;
   handleToggleKeepRunningAfterQuit: () => void;
   isUpdatingKeepRunningAfterQuit: boolean;
+  closeToTray: boolean;
+  handleToggleCloseToTray: () => void;
+  isUpdatingCloseToTray: boolean;
   daemonLogs: { logPath?: string } | null;
   handleCopyLogPath: () => void;
   handleOpenLogs: () => void;
@@ -231,6 +235,9 @@ function DaemonInfoCard(props: DaemonInfoCardProps) {
     keepRunningAfterQuit,
     handleToggleKeepRunningAfterQuit,
     isUpdatingKeepRunningAfterQuit,
+    closeToTray,
+    handleToggleCloseToTray,
+    isUpdatingCloseToTray,
     daemonLogs,
     handleCopyLogPath,
     handleOpenLogs,
@@ -271,6 +278,19 @@ function DaemonInfoCard(props: DaemonInfoCardProps) {
           accessibilityLabel={t("desktop.daemon.keepRunning.title")}
         />
       </SettingsRow>
+      {getIsElectron() && !getIsElectronMac() ? (
+        <SettingsRow
+          label={t("desktop.window.closeToTray.title")}
+          hint={t("desktop.window.closeToTray.hint")}
+        >
+          <Switch
+            value={closeToTray}
+            onValueChange={handleToggleCloseToTray}
+            disabled={isUpdatingCloseToTray}
+            accessibilityLabel={t("desktop.window.closeToTray.title")}
+          />
+        </SettingsRow>
+      ) : null}
       <SettingsRow
         label={t("desktop.daemon.logs.title")}
         hint={daemonLogs?.logPath ?? t("desktop.daemon.logs.unavailable")}
@@ -319,6 +339,22 @@ export function LocalDaemonSection() {
     (updates: Partial<DesktopDaemonSettings>) => updateSettings({ daemon: updates }),
     [updateSettings],
   );
+  const updateWindowSettings = useCallback(
+    (updates: Partial<DesktopSettings["window"]>) => updateSettings({ window: updates }),
+    [updateSettings],
+  );
+  const [isUpdatingCloseToTray, setIsUpdatingCloseToTray] = useState(false);
+  const handleToggleCloseToTray = useCallback(() => {
+    setIsUpdatingCloseToTray(true);
+    void updateWindowSettings({ closeToTray: !settings.window.closeToTray })
+      .catch(() => {
+        // useDesktopSettings owns the user-visible IPC error.
+      })
+      .finally(() => {
+        setIsUpdatingCloseToTray(false);
+      });
+  }, [settings.window.closeToTray, updateWindowSettings]);
+
   const { data, isLoading, error: statusError, setStatus, refetch } = useDaemonStatus();
 
   const daemonStatus = data?.status ?? null;
@@ -426,6 +462,9 @@ export function LocalDaemonSection() {
             keepRunningAfterQuit={daemonSettings.keepRunningAfterQuit}
             handleToggleKeepRunningAfterQuit={handleToggleKeepRunningAfterQuit}
             isUpdatingKeepRunningAfterQuit={isUpdatingKeepRunningAfterQuit}
+            closeToTray={settings.window.closeToTray}
+            handleToggleCloseToTray={handleToggleCloseToTray}
+            isUpdatingCloseToTray={isUpdatingCloseToTray}
             daemonLogs={daemonLogs}
             handleCopyLogPath={handleCopyLogPath}
             handleOpenLogs={handleOpenLogs}

@@ -1616,6 +1616,12 @@ export const ja: TranslationResources = {
     },
   },
   desktop: {
+    window: {
+      closeToTray: {
+        title: "Close to tray",
+        hint: "Keep Paseo running in the system tray when you close or minimize the window",
+      },
+    },
     windowControls: {
       minimize: "ウィンドウを最小化",
       maximize: "ウィンドウを最大化",

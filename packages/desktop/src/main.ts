@@ -51,6 +51,18 @@ import {
 import { setupDarwinCompositorWatchdog } from "./window/compositor-watchdog/index.js";
 import { reloadWhenRendererExits } from "./window/renderer-recovery.js";
 import { showWindowWhenReady } from "./window/show-when-ready.js";
+import {
+  createDesktopTrayManager,
+  hasDesktopTray,
+  isDesktopQuitting,
+  isCloseToTrayEnabled,
+  markDesktopQuitting,
+  registerWindowTrayBehavior,
+} from "./window/tray-manager.js";
+import {
+  shouldQuitWhenAllWindowsClosed,
+  shouldRestoreWindowsAfterTraySettingChange,
+} from "./window/tray-policy.js";
 import { resolveDesktopWindowChromeMode, windowChromeModeArgument } from "./window/chrome.js";
 import { registerDialogHandlers, showExternalProtocolPrompt } from "./features/dialogs.js";
 import { createExternalProtocolPolicy } from "./features/external-protocol-policy.js";
@@ -105,10 +117,12 @@ import {
 import { parseOpenProjectPathFromArgv } from "./open-project-routing.js";
 import {
   createDesktopWindowOwner,
+  shouldRestoreSecondInstanceWindow,
   type DesktopWindowOwner,
   type OwnedDesktopWindow,
 } from "./window/desktop-window-owner.js";
 import { getDesktopSettingsStore } from "./settings/desktop-settings-electron.js";
+import type { DesktopSettings } from "./settings/desktop-settings.js";
 import { clampWindowStateToWorkAreas, createWindowStateStore } from "./settings/window-state.js";
 import {
   isDesktopManagedDaemonRunningSync,
@@ -774,6 +788,15 @@ function getWindowIconPath(): string | null {
   return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
 
+function getTrayIconPath(): string | null {
+  if (process.platform === "win32") {
+    return app.isPackaged
+      ? path.join(process.resourcesPath, "icon.ico")
+      : path.resolve(__dirname, "../assets/icon.ico");
+  }
+  return getWindowIconPath();
+}
+
 function getDevBuildLabel(): string | null {
   if (app.isPackaged) {
     return null;
@@ -906,6 +929,7 @@ async function createWindow(
     },
   });
   applyDesktopWindowChromeMode({ win: mainWindow, mode: DESKTOP_WINDOW_CHROME_MODE });
+  registerWindowTrayBehavior(mainWindow);
 
   const webContentsId = mainWindow.webContents.id;
   desktopAttachments.registerWindow(webContentsId);
@@ -1089,6 +1113,34 @@ desktopWindowOwner = createDesktopWindowOwner<PaseoInternalLinkTarget>({
 // App lifecycle
 // ---------------------------------------------------------------------------
 
+function requestDesktopQuit(): void {
+  // Set this before app.quit(): close handlers run before before-quit, and the
+  // quit lifecycle deliberately prevents the first before-quit event.
+  markDesktopQuitting();
+  app.quit();
+}
+
+function applyTraySettings(settings: DesktopSettings): void {
+  trayManager?.sync(settings.window.closeToTray);
+}
+
+function handleDesktopSettingsChanged(settings: DesktopSettings): void {
+  const wasCloseToTrayEnabled = isCloseToTrayEnabled();
+  applyTraySettings(settings);
+  if (
+    shouldRestoreWindowsAfterTraySettingChange({
+      previous: wasCloseToTrayEnabled,
+      next: settings.window.closeToTray,
+    })
+  ) {
+    void desktopWindowOwner.restoreOrCreate().catch((error) => {
+      log.warn("[tray] failed to restore windows after disabling close to tray", error);
+    });
+  }
+}
+
+let trayManager: ReturnType<typeof createDesktopTrayManager> | null = null;
+
 function receiveInternalDeepLink(input: string): void {
   const target = parseInternalLink(input);
   if (!target) {
@@ -1128,7 +1180,7 @@ function setupSingleInstanceLock(): boolean {
 
   const gotLock = app.requestSingleInstanceLock();
   if (!gotLock) {
-    app.quit();
+    requestDesktopQuit();
     return false;
   }
 
@@ -1149,11 +1201,19 @@ function setupSingleInstanceLock(): boolean {
       isDefaultApp: false,
     });
     log.info("[open-project] second-instance openProjectPath:", openProjectPath);
-    // Relaunching the app (CLI `paseo [path]`, double-click, etc.) opens a new
-    // window rather than focusing the existing one. Wait for bootstrap (not just
-    // app.whenReady) so the protocol + IPC handlers exist before the window loads.
+    // A project path keeps the upstream behavior of opening a dedicated window.
+    // A plain relaunch only restores an existing window when close-to-tray is on.
     void bootstrapComplete
-      .then(() => desktopWindowOwner.openAdditional({ pendingProjectPath: openProjectPath }))
+      .then(() => {
+        const hasWindows = BrowserWindow.getAllWindows().length > 0;
+        return shouldRestoreSecondInstanceWindow({
+          pendingProjectPath: openProjectPath,
+          closeToTray: isCloseToTrayEnabled(),
+          hasWindows,
+        })
+          ? desktopWindowOwner.restoreOrCreate()
+          : desktopWindowOwner.openAdditional({ pendingProjectPath: openProjectPath });
+      })
       .catch((error) => {
         log.error("[window] failed to create window from second-instance", error);
       });
@@ -1233,15 +1293,36 @@ async function bootstrap(): Promise<void> {
   });
 
   await applyAppIcon();
+  const trayIconPath = getTrayIconPath();
+  if (trayIconPath) {
+    trayManager = createDesktopTrayManager({
+      iconPath: trayIconPath,
+      show: () => {
+        void desktopWindowOwner.restoreOrCreate().catch((error) => {
+          log.error("[tray] failed to show Paseo", error);
+        });
+      },
+      quit: requestDesktopQuit,
+    });
+    try {
+      applyTraySettings(await getDesktopSettingsStore().get());
+    } catch (error) {
+      log.warn("[tray] failed to load initial desktop settings", error);
+    }
+  }
   setupApplicationMenu({
     onNewWindow: () => {
       void desktopWindowOwner.openAdditional().catch((error) => {
         log.error("[window] failed to create window from menu", error);
       });
     },
+    onQuit: requestDesktopQuit,
   });
   ensureNotificationCenterRegistration();
-  registerDaemonManager({ attachments: desktopAttachments });
+  registerDaemonManager({
+    attachments: desktopAttachments,
+    onSettingsChanged: handleDesktopSettingsChanged,
+  });
   registerWindowManager({ mode: DESKTOP_WINDOW_CHROME_MODE });
   registerDialogHandlers();
   registerNotificationHandlers();
@@ -1361,13 +1442,24 @@ const quitLifecycle = createQuitLifecycle({
 // electron-updater forwards this event through Electron's built-in autoUpdater.
 electronAutoUpdater.on("before-quit-for-update", () => {
   log.info("[auto-updater] before-quit-for-update", { currentVersion: app.getVersion() });
+  markDesktopQuitting();
   quitLifecycle.handleBeforeQuitForUpdate();
 });
-app.on("before-quit", quitLifecycle.handleBeforeQuit);
-registerExternalQuitSignals({ signals: process, quit: () => app.quit() });
+app.on("before-quit", (event) => {
+  markDesktopQuitting();
+  quitLifecycle.handleBeforeQuit(event);
+});
+registerExternalQuitSignals({ signals: process, quit: requestDesktopQuit });
 
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") {
-    app.quit();
+  if (
+    shouldQuitWhenAllWindowsClosed({
+      platform: process.platform,
+      closeToTray: isCloseToTrayEnabled(),
+      isQuitting: isDesktopQuitting(),
+      hasTray: hasDesktopTray(),
+    })
+  ) {
+    requestDesktopQuit();
   }
 });

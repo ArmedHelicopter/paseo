@@ -1592,6 +1592,12 @@ export const zhCN: TranslationResources = {
     },
   },
   desktop: {
+    window: {
+      closeToTray: {
+        title: "关闭到托盘",
+        hint: "关闭或最小化窗口时，让 Paseo 继续运行在系统托盘中",
+      },
+    },
     windowControls: {
       minimize: "最小化窗口",
       maximize: "最大化窗口",

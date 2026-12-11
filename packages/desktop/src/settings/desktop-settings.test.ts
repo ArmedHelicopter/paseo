@@ -83,6 +83,7 @@ describe("desktop-settings", () => {
       releaseChannel: "stable",
       updates: { mode: "automatic" },
       notifications: { playSound: true },
+      window: { closeToTray: false },
       daemon: {
         manageBuiltInDaemon: true,
         keepRunningAfterQuit: false,
@@ -107,6 +108,7 @@ describe("desktop-settings", () => {
       releaseChannel: "beta",
       updates: { mode: "notify" },
       notifications: { playSound: true },
+      window: { closeToTray: false },
       daemon: {
         manageBuiltInDaemon: true,
         keepRunningAfterQuit: false,
@@ -266,6 +268,30 @@ describe("desktop-settings", () => {
     expect(persisted).toBe(raw);
   });
 
+  it("defaults close-to-tray off for old documents and persists patches", async () => {
+    const userDataPath = await createTempUserDataDir();
+    directories.add(userDataPath);
+    await writeFile(
+      settingsFilePath(userDataPath),
+      JSON.stringify({
+        version: 1,
+        settings: { releaseChannel: "stable" },
+        migrations: {
+          legacyRendererSettingsImported: true,
+          daemonStopOnQuitDefaultApplied: true,
+        },
+      }),
+    );
+
+    const store = createDesktopSettingsStore({ userDataPath });
+    expect((await store.get()).window.closeToTray).toBe(false);
+    expect((await store.patch({ window: { closeToTray: true } })).window.closeToTray).toBe(true);
+    expect((await store.migrateLegacyRendererSettings({})).window.closeToTray).toBe(true);
+    expect((await createDesktopSettingsStore({ userDataPath }).get()).window.closeToTray).toBe(
+      true,
+    );
+  });
+
   it("persists the stop-on-quit migration on the first read", async () => {
     const userDataPath = await createTempUserDataDir();
     directories.add(userDataPath);
@@ -341,6 +367,7 @@ describe("desktop-settings", () => {
       releaseChannel: "beta",
       updates: { mode: "automatic" },
       notifications: { playSound: true },
+      window: { closeToTray: false },
       daemon: {
         manageBuiltInDaemon: false,
         keepRunningAfterQuit: false,
@@ -387,6 +414,7 @@ describe("desktop-settings", () => {
       releaseChannel: "beta",
       updates: { mode: "automatic" },
       notifications: { playSound: false },
+      window: { closeToTray: false },
       daemon: { manageBuiltInDaemon: true, keepRunningAfterQuit: false },
     });
   });

@@ -503,10 +503,14 @@ async function resolveRequestedReleaseChannel(
 
 export function createDaemonCommandHandlers(options?: {
   attachments?: DesktopAttachmentManager;
+  onSettingsChanged?: (settings: DesktopSettings) => void;
 }): Record<string, DesktopCommandHandler> {
   const attachments = options?.attachments ?? createDesktopAttachmentManager();
   return {
-    ...createDesktopSettingsCommandHandlers({ settingsStore: getDesktopSettingsStore() }),
+    ...createDesktopSettingsCommandHandlers({
+      settingsStore: getDesktopSettingsStore(),
+      onSettingsChanged: options?.onSettingsChanged,
+    }),
     desktop_get_runtime_info: () => ({
       appVersion: resolveDesktopAppVersion(),
       runningUnderARM64Translation: isRunningUnderARM64Translation(),
@@ -588,7 +592,10 @@ export function createDaemonCommandHandlers(options?: {
   };
 }
 
-export function registerDaemonManager(options?: { attachments?: DesktopAttachmentManager }): void {
+export function registerDaemonManager(options?: {
+  attachments?: DesktopAttachmentManager;
+  onSettingsChanged?: (settings: DesktopSettings) => void;
+}): void {
   const handlers = createDaemonCommandHandlers(options);
 
   ipcMain.handle("paseo:invoke", async (event, command: string, args?: Record<string, unknown>) => {

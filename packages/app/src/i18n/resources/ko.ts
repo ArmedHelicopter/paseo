@@ -1610,6 +1610,12 @@ export const ko: TranslationResources = {
     },
   },
   desktop: {
+    window: {
+      closeToTray: {
+        title: "Close to tray",
+        hint: "Keep Paseo running in the system tray when you close or minimize the window",
+      },
+    },
     windowControls: {
       minimize: "창 최소화",
       maximize: "창 최대화",
